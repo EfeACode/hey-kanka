@@ -43,6 +43,33 @@ COMMON_APPS: dict[str, str] = {
     "terminal": "wt",
     "paint": "mspaint",
     "ayarlar": "ms-settings:",
+    "whatsapp": "whatsapp:",
+    "steam": "steam",
+    "firefox": "firefox",
+    "opera": "opera",
+}
+
+COMMON_PROCESSES: dict[str, list[str]] = {
+    "spotify": ["Spotify.exe"],
+    "chrome": ["chrome.exe"],
+    "google chrome": ["chrome.exe"],
+    "edge": ["msedge.exe"],
+    "discord": ["Discord.exe"],
+    "not defteri": ["notepad.exe"],
+    "notepad": ["notepad.exe"],
+    "hesap makinesi": ["CalculatorApp.exe", "Calculator.exe"],
+    "calculator": ["CalculatorApp.exe", "Calculator.exe"],
+    "vscode": ["Code.exe"],
+    "vs code": ["Code.exe"],
+    "paint": ["mspaint.exe"],
+    "steam": ["steam.exe"],
+    "whatsapp": ["WhatsApp.exe"],
+    "telegram": ["Telegram.exe"],
+    "vlc": ["vlc.exe"],
+    "firefox": ["firefox.exe"],
+    "opera": ["opera.exe"],
+    "cmd": ["cmd.exe"],
+    "terminal": ["WindowsTerminal.exe", "cmd.exe"],
 }
 
 
@@ -74,9 +101,17 @@ def _norm_to_pixel(x: float, y: float, real_w: int, real_h: int) -> tuple[int, i
     return px, py
 
 
+def _normalize_app_name(app_name: str) -> str:
+    """Türkçe ekleri ('spotify'ı', 'chrome'u', 'discord'u') temizler."""
+    name = app_name.strip().lower()
+    name = re.sub(r"['’](?:y?[ıiuü]|n[ıiuü]|d[ae]n?|t[ae]n?)$", "", name).strip()
+    name = re.sub(r"\s+(?:uygulamasını|programını|penceresini|kapat|aç)$", "", name).strip()
+    return name
+
+
 def open_app(app_name: str) -> str:
-    key = app_name.strip().lower()
-    target = COMMON_APPS.get(key, app_name.strip())
+    key = _normalize_app_name(app_name)
+    target = COMMON_APPS.get(key, key or app_name.strip())
     try:
         os.startfile(target)  # type: ignore[attr-defined]
         time.sleep(1.0)
@@ -86,6 +121,37 @@ def open_app(app_name: str) -> str:
         subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
         time.sleep(1.0)
         return f"'{app_name}' başlatıldı."
+
+
+def close_app(app_name: str) -> str:
+    """Belirtilen Windows uygulamasını temizce kapatır (tepsiye küçülen Spotify/Discord dahil)."""
+    key = _normalize_app_name(app_name)
+    if not key:
+        return "Kapatılacak uygulama adı belirtilmedi."
+
+    candidates = list(COMMON_PROCESSES.get(key, []))
+    if not candidates:
+        base = key.replace(" ", "")
+        if not base.endswith(".exe"):
+            base += ".exe"
+        candidates = [base]
+
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    closed_any = False
+    for proc in candidates:
+        res = subprocess.run(
+            ["taskkill", "/IM", proc, "/F", "/T"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            creationflags=creation_flags,
+        )
+        if res.returncode == 0:
+            closed_any = True
+
+    if closed_any:
+        return f"{app_name} kapatıldı."
+    return f"{app_name} zaten açık değil veya süreç bulunamadı ({', '.join(candidates)})."
 
 
 _IMAGE_INTENT_RE = re.compile(
@@ -253,6 +319,8 @@ def execute_action(
 
     if name == "open_app":
         return open_app(str(action.get("app_name", "")))
+    if name == "close_app":
+        return close_app(str(action.get("app_name", "")))
     if name == "open_url":
         return open_url(str(action.get("url", "")), user_command=user_command)
     if name == "web_search":
