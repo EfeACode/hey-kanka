@@ -30,7 +30,7 @@ Tamamen bilgisayarında yerel olarak çalışan, boştayken bilgisayarı yormaya
 
 ### 2. Projeyi İndir ve Paketleri Kur
 ```powershell
-git clone https://github.com/<kullanici-adin>/hey-kanka.git
+git clone https://github.com/EfeACode/hey-kanka.git
 cd hey-kanka
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
